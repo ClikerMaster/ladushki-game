@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>ЛАДУШКИ ОНЛАЙН</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <header>
+    <button id="nick" class="link">…</button>
+    <span id="elo"></span>
+  </header>
+  <main>
+    <section id="lobby">
+      <div class="logo">👏</div>
+      <h1>ЛАДУШКИ ОНЛАЙН</h1>
+      <button id="play" class="big">Играть с ботом</button>
+      <button id="leadersBtn">🏆 Лидеры</button>
+    </section>
+    <section id="intro" hidden>
+      <h2 id="mode"></h2>
+      <p id="rules"></p>
+      <p id="vs"></p>
+    </section>
+    <section id="game" hidden>
+      <div id="score"></div>
+      <p id="info"></p>
+      <div id="arena">
+        <div id="track" hidden><div id="zone"></div><div id="marker"></div></div>
+        <button id="clap" class="big" hidden>👏 ХЛОП</button>
+        <button id="stop" class="big" hidden>Стоп</button>
+        <button id="defend" hidden>✋</button>
+      </div>
+    </section>
+    <section id="result" hidden>
+      <h2 id="outcome"></h2>
+      <p id="final"></p>
+      <p id="delta"></p>
+      <button id="back" class="big">В лобби</button>
+    </section>
+    <section id="leaders" hidden>
+      <h2>Лидеры</h2>
+      <div class="table"><table><tbody id="rows"></tbody></table></div>
+      <button id="leadersBack">Назад</button>
+    </section>
+  </main>
+  <div id="modal" hidden>
+    <div class="box">
+      <h2>Ваш никнейм</h2>
+      <input id="nickInput" maxlength="16" autocomplete="off" placeholder="2–16 букв, цифр или _">
+      <p id="nickError"></p>
+      <button id="nickSave" class="big">Сохранить</button>
+    </div>
+  </div>
+  <audio id="sound-win" src="./pobeda.ogg" preload="auto"></audio>
+  <audio id="sound-lose" src="./proigral.ogg" preload="auto"></audio>
+  <audio id="sound-click" src="./click.ogg" preload="auto"></audio>
+  <script src="./game.js"></script>
+</body>
+</html>
