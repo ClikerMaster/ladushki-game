@@ -1,61 +1,66 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover">
-  <title>ЛАДУШКИ ОНЛАЙН</title>
-  <link rel="stylesheet" href="./style.css">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover">
+<title>ЛАДУШКИ ОНЛАЙН</title>
+<link rel="stylesheet" href="./style.css">
 </head>
 <body>
-  <header>
-    <button id="nick" class="link">…</button>
-    <span id="elo"></span>
-  </header>
-  <main>
-    <section id="lobby">
-      <div class="logo">👏</div>
-      <h1>ЛАДУШКИ ОНЛАЙН</h1>
-      <button id="play" class="big">Играть с ботом</button>
-      <button id="leadersBtn">🏆 Лидеры</button>
-    </section>
-    <section id="intro" hidden>
-      <h2 id="mode"></h2>
-      <p id="rules"></p>
-      <p id="vs"></p>
-    </section>
-    <section id="game" hidden>
-      <div id="score"></div>
-      <p id="info"></p>
-      <div id="arena">
-        <div id="track" hidden><div id="zone"></div><div id="marker"></div></div>
-        <button id="clap" class="big" hidden>👏 ХЛОП</button>
-        <button id="stop" class="big" hidden>Стоп</button>
-        <button id="defend" hidden>✋</button>
-      </div>
-    </section>
-    <section id="result" hidden>
-      <h2 id="outcome"></h2>
-      <p id="final"></p>
-      <p id="delta"></p>
-      <button id="back" class="big">В лобби</button>
-    </section>
-    <section id="leaders" hidden>
-      <h2>Лидеры</h2>
-      <div class="table"><table><tbody id="rows"></tbody></table></div>
-      <button id="leadersBack">Назад</button>
-    </section>
-  </main>
-  <div id="modal" hidden>
-    <div class="box">
-      <h2>Ваш никнейм</h2>
-      <input id="nickInput" maxlength="16" autocomplete="off" placeholder="2–16 букв, цифр или _">
-      <p id="nickError"></p>
-      <button id="nickSave" class="big">Сохранить</button>
+<header><button id="nick">…</button><span id="elo"></span></header>
+<main>
+  <section id="lobby">
+    <div class="hands"><span>🫲</span><span>🫱</span></div>
+    <h1>ЛАДУШКИ ОНЛАЙН</h1>
+    <p id="stats"></p>
+    <button id="play" class="big">Играть</button>
+    <button id="leadersBtn">🏆 Лидеры</button>
+    <button id="adminBtn" hidden>🛠 Админ-панель</button>
+  </section>
+  <section id="game" hidden>
+    <div id="score"></div>
+    <p id="info"></p>
+    <div id="arena">
+      <div id="track" hidden><div id="zone"></div><div id="marker"></div></div>
+      <div id="rings" hidden><div id="target"></div><div id="ring"></div></div>
+      <button id="act" class="big" hidden></button>
+      <button id="defend" hidden>✋</button>
     </div>
+  </section>
+  <section id="result" hidden>
+    <h2 id="outcome"></h2><p id="final"></p><p id="delta"></p>
+    <button id="back" class="big">В лобби</button>
+  </section>
+  <section id="leaders" hidden>
+    <h2>Лидеры</h2>
+    <div class="table"><table><tbody id="rows"></tbody></table></div>
+    <input id="code" placeholder="Код друга">
+    <div class="row"><button id="addCode">Добавить</button><button id="myCode">Мой код</button><button class="home">Назад</button></div>
+    <p id="codeMsg"></p>
+  </section>
+  <section id="admin" hidden>
+    <h2>Админ-панель</h2>
+    <label>Эло <input id="aElo" type="number"></label>
+    <label>Победы <input id="aWins" type="number"></label>
+    <label>Поражения <input id="aLosses" type="number"></label>
+    <label><input id="aEasy" type="checkbox"> Лёгкий режим</label>
+    <div class="row"><button id="aSave">Сохранить</button><button id="aClear">Удалить друзей</button><button id="aReset">Сбросить рейтинг</button><button class="home">Назад</button></div>
+    <p id="aMsg"></p>
+  </section>
+</main>
+<div id="fx"></div>
+<div id="modal" hidden>
+  <div class="box">
+    <h2 id="mTitle"></h2>
+    <input id="mInput" maxlength="32" autocomplete="off">
+    <p id="mError"></p>
+    <button id="mOk" class="big">Готово</button>
+    <button id="mCancel">Отмена</button>
   </div>
-  <audio id="sound-win" src="./pobeda.ogg" preload="auto"></audio>
-  <audio id="sound-lose" src="./proigral.ogg" preload="auto"></audio>
-  <audio id="sound-click" src="./click.ogg" preload="auto"></audio>
-  <script src="./game.js"></script>
+</div>
+<audio id="sound-win" src="./pobeda.ogg" preload="auto"></audio>
+<audio id="sound-lose" src="./proigral.ogg" preload="auto"></audio>
+<audio id="sound-click" src="./click.ogg" preload="auto"></audio>
+<script src="./game.js"></script>
 </body>
 </html>
