@@ -14,6 +14,8 @@
     <h1>ЛАДУШКИ ОНЛАЙН</h1>
     <p id="stats"></p>
     <button id="play" class="big">Играть</button>
+    <button id="onlineBtn">🌐 Онлайн-бой</button>
+    <p id="net"></p>
     <button id="leadersBtn">🏆 Лидеры</button>
     <button id="adminBtn" hidden>🛠 Админ-панель</button>
   </section>
@@ -61,6 +63,9 @@
 <audio id="sound-win" src="./pobeda.ogg" preload="auto"></audio>
 <audio id="sound-lose" src="./proigral.ogg" preload="auto"></audio>
 <audio id="sound-click" src="./click.ogg" preload="auto"></audio>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.8.1/socket.io.min.js"></script>
+<script src="./config.js"></script>
 <script src="./game.js"></script>
+<script src="./online.js"></script>
 </body>
 </html>
