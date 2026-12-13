@@ -7,7 +7,7 @@
 <link rel="stylesheet" href="./style.css">
 </head>
 <body>
-<header><button id="nick">…</button><span id="elo"></span></header>
+<header><button id="nick">…</button><span id="elo"></span><span class="toggles"><button id="musicBtn" aria-label="Музыка"></button> <button id="sfxBtn" aria-label="Звуковые эффекты"></button></span></header>
 <main>
   <section id="lobby">
     <div class="hands"><span>🫲</span><span>🫱</span></div>
@@ -18,6 +18,7 @@
     <p id="net"></p>
     <p id="myId"></p>
     <button id="leadersBtn">🏆 Лидеры</button>
+    <button id="helpBtn">❓ Как играть</button>
     <button id="adminBtn" hidden>🛠 Админ-панель</button>
   </section>
   <section id="game" hidden>
@@ -42,6 +43,30 @@
       <button id="dSpot" hidden>✋</button>
       <div id="dKeys" class="row" hidden><button data-k="1">1</button><button data-k="2">2</button><button data-k="В">Вместе</button></div>
     </div>
+  </section>
+  <section id="help" hidden>
+    <div class="text">
+      <h2>Как играть</h2>
+      <p>«ЛАДУШКИ ОНЛАЙН» — игра на реакцию. В онлайн-бою вы и соперник хлопаете по очереди, а в мини-играх сражаетесь за очко. Кто первым наберёт 3 победы в мини-играх, тот выиграл.</p>
+      <h3>Ритм ладушек</h3>
+      <p><b>1 → 2 → 1 → 2 → ВМЕСТЕ</b><br>Хлопайте строго в свою очередь. На «ВМЕСТЕ» оба жмут, когда круг сожмётся (±150 мс). Опоздал — запускается мини-игра.</p>
+      <h3>Мини-игры</h3>
+      <p><b>Хлопок на реакцию.</b> Один атакует, другой ловит появившуюся ладонь. Поймал — очко защитнику, нет — атакующему.</p>
+      <p><b>Синхронный хлопок.</b> Жмите в момент, когда круг сожмётся. Очко тому, кто точнее.</p>
+      <p><b>Паттерн.</b> Запомните последовательность за 2 секунды и повторите. Очко самому быстрому без ошибок.</p>
+      <p><b>Стоп-полоса.</b> Остановите маркер в зелёной зоне. Очко тому, кто ближе к центру.</p>
+      <h3>Игра с ботом</h3>
+      <p>Пять раундов: атака через мини-игру и защита.</p>
+      <h3>Эло</h3>
+      <p>Победа повышает рейтинг, поражение понижает. Старт — 1200. Топ-100 — в разделе «Лидеры».</p>
+      <h3>Префиксы</h3>
+      <p>Администрация может выдать значок рядом с ником: РАЗРАБОТЧИК, Тестировщик, Медия или +rep.</p>
+      <h3>Звуки</h3>
+      <p>Кнопки вверху отключают музыку и эффекты. Настройки сохраняются.</p>
+      <h3>Сервер спит?</h3>
+      <p>Если видите «Сервер просыпается», подождите около минуты: это бесплатный хостинг.</p>
+    </div>
+    <button id="helpBack">Назад</button>
   </section>
   <section id="result" hidden>
     <h2 id="outcome"></h2><p id="final"></p><p id="delta"></p>
@@ -77,6 +102,7 @@
   </div>
 </div>
 <audio id="sound-clap" src="./hlopok.ogg" preload="auto"></audio>
+<audio id="sound-theme" src="./tema.ogg" preload="auto" loop></audio>
 <audio id="sound-win" src="./pobeda.ogg" preload="auto"></audio>
 <audio id="sound-lose" src="./proigral.ogg" preload="auto"></audio>
 <audio id="sound-click" src="./click.ogg" preload="auto"></audio>
@@ -85,5 +111,6 @@
 <script src="./game.js"></script>
 <script src="./rhythm.js"></script>
 <script src="./online.js"></script>
+<script src="./extra.js"></script>
 </body>
 </html>

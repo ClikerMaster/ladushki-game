@@ -74,3 +74,6 @@ select { font: inherit; color: var(--text); background: var(--panel); border-rad
 #dZone { background: var(--win); }
 #dMark { width: 5px; background: #fff; }
 #dKeys button { min-width: 80px; min-height: 70px; font-weight: 800; }
+.toggles button { padding: 4px 10px; box-shadow: none; }
+#help { justify-content: flex-start; text-align: left; }
+.text { max-width: 40ch; display: flex; flex-direction: column; gap: 10px; }
