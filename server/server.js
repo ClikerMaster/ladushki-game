@@ -6,6 +6,7 @@ const { Server } = require('socket.io');
 const db = require('./firebase');
 const { newElo } = require('./elo');
 const { validId, validNick } = require('./auth');
+const createDuel = require('./rhythm');
 
 const app = express();
 app.get('/', (req, res) => res.type('text/plain; charset=utf-8').send('ЛАДУШКИ ОНЛАЙН — Socket.IO server is running'));
@@ -54,12 +55,12 @@ io.use(async (socket, next) => {
 });
 
 async function start(a, b) {
-  const room = { p: [a, b], score: [0, 0], rounds: [0, 0], last: [0, 0], over: false };
+  const room = { p: [a, b], score: [0, 0], over: false };
   room.p.forEach((s) => { s.data.room = room; busy.add(s.data.id); });
   const info = await Promise.all(room.p.map((s) => db.get(s.data.id)));
   if (room.over) return;
   room.p.forEach((s, i) => s.emit('found', { nickname: info[1 - i].nickname, elo: info[1 - i].elo, prefix: info[1 - i].prefix }));
-  room.timer = setTimeout(safe(() => finish(room)), 90000);
+  room.timer = setTimeout(() => { room.duel = createDuel(room.p, room.score, safe(() => finish(room))); }, 2000);
 }
 
 // loser задан, если игрок вышел из матча
@@ -67,6 +68,7 @@ async function finish(room, loser) {
   if (room.over) return;
   room.over = true;
   clearTimeout(room.timer);
+  room.duel?.stop();
   const [x, y] = room.score;
   const first = loser !== undefined ? (loser === 0 ? 0 : 1) : x === y ? 0.5 : x > y ? 1 : 0;
   const s = [first, 1 - first];
@@ -167,18 +169,10 @@ io.on('connection', (socket) => {
   }));
   socket.on('cancel', () => { if (waiting === socket) waiting = null; });
 
-  socket.on('progress', safe(async (ok) => {
+  ['game:tap', 'game:answer'].forEach((event) => socket.on(event, safe((data) => {
     const room = socket.data.room;
-    if (!room || room.over) return;
-    const i = room.p.indexOf(socket);
-    // Не больше 5 раундов и не чаще раза в секунду
-    if (room.rounds[i] >= 5 || Date.now() - room.last[i] < 1000) return;
-    room.last[i] = Date.now();
-    room.rounds[i] += 1;
-    if (ok === true) room.score[i] += 1;
-    room.p[1 - i].emit('opp', room.score[i]);
-    if (room.rounds[0] === 5 && room.rounds[1] === 5) await finish(room);
-  }));
+    room?.duel?.input(room.p.indexOf(socket), data);
+  })));
 
   socket.on('top', safe(async (ack) => {
     if (typeof ack !== 'function') return;
