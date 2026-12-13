@@ -7,12 +7,22 @@ function setSearching(on) {
   $('play').disabled = on;
   $('onlineBtn').textContent = on ? 'Отменить поиск' : '🌐 Онлайн-бой';
 }
-// Шапка: Эло против ботов и отдельно онлайн-Эло из базы
-let onlineElo = null;
+let isAdmin = false, myPrefix = null, sentNick = '', foe = null, showing = false;
+function badge(el, prefix) {
+  if (!prefix) return;
+  const span = document.createElement('span');
+  span.className = `pref p-${prefix}`;
+  span.textContent = { developer: 'РАЗРАБОТЧИК', tester: 'Тестировщик', media: 'Медия', rep: '+rep' }[prefix];
+  el.append(span);
+}
 const baseRefresh = refresh;
 refresh = () => {
   baseRefresh();
-  if (onlineElo !== null) $('elo').textContent = `🤖 ${me.elo} · 🌐 ${onlineElo}`;
+  if (!sock && me.nickname) setTimeout(connect);
+  badge($('nick'), myPrefix);
+  $('adminBtn').hidden = !isAdmin;
+  // Сменили ник — переподключаемся, чтобы сервер его узнал
+  if (sock && sentNick && sentNick !== me.nickname) { sentNick = me.nickname; sock.disconnect().connect(); }
 };
 
 // Таблица всегда запрашивается у сервера заново
@@ -23,11 +33,31 @@ function loadTop() {
     $('rows').replaceChildren(...list.map((p, i) => {
       const tr = document.createElement('tr');
       if (p.me) tr.className = 'me';
-      [i + 1, p.nickname, p.elo].forEach((v) => { tr.insertCell().textContent = v; });
+      [i + 1, p.nickname, p.elo, `${p.wins}/${p.losses}`].forEach((v) => { tr.insertCell().textContent = v; });
+      badge(tr.cells[1], p.prefix);
       return tr;
     }));
-    $('codeMsg').textContent = 'Общий онлайн-рейтинг';
+    $('codeMsg').textContent = 'Победы/поражения — в правом столбце';
   });
+}
+
+// Уведомления показываются по одному
+function showNote(list) {
+  if (showing || !list.length) return;
+  showing = true;
+  const [n, ...rest] = list;
+  const box = document.createElement('div');
+  box.id = 'modal';
+  const inner = document.createElement('div');
+  inner.className = 'box';
+  const text = document.createElement('p');
+  text.textContent = `${n.delta > 0 ? `Вам выдал +${n.delta}` : `У вас забрал ${-n.delta}`} Эло игрок ${n.fromNickname}. Причина: ${n.reason}. Теперь у вас ${n.newElo} Эло.`;
+  const ok = document.createElement('button');
+  ok.textContent = 'Понятно';
+  ok.onclick = () => { sock.emit('notification:read', n.id); box.remove(); showing = false; showNote(rest); };
+  inner.append(text, ok);
+  box.append(inner);
+  document.body.append(box);
 }
 const onlineScore = () => { $('score').textContent = `${match.you} : ${match.oppScore}`; };
 
@@ -38,6 +68,8 @@ function connect() {
     id = 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, () => Math.floor(Math.random() * 16).toString(16));
     write('ladushkiId', id);
   }
+  $('myId').textContent = `Ваш ID: ${id}`;
+  sentNick = me.nickname;
   sock = io(SERVER_URL, { auth: (cb) => cb({ playerId: id, nickname: me.nickname }) });
   sock.on('connect', () => {
     net(searching ? 'Ищем соперника…' : '');
@@ -51,6 +83,7 @@ function connect() {
     if (match?.online && !match.ended) { match.ended = true; clearRound(); show('lobby'); net('Связь потеряна.'); }
   });
   sock.on('found', (opp) => {
+    foe = opp;
     setSearching(false);
     net('');
     easy = false; // лёгкий режим админа в онлайне не действует
@@ -60,10 +93,22 @@ function connect() {
     onlineScore();
     show('game');
     $('info').textContent = `Соперник: ${opp.nickname} (${opp.elo}). Приготовьтесь!`;
+    badge($('info'), opp.prefix);
     later(2000, nextRound);
   });
   sock.on('opp', (value) => { if (match?.online) { match.oppScore = value; onlineScore(); } });
-  sock.on('profile', (p) => { onlineElo = p.elo; refresh(); });
+  sock.on('profile', (p) => {
+    // Сервер — единственный источник Эло, побед и поражений
+    Object.assign(me, { elo: p.elo, wins: p.wins, losses: p.losses, matches: p.matches });
+    myPrefix = p.prefix;
+    isAdmin = p.isAdmin;
+    refresh();
+  });
+  sock.on('notifications:list', showNote);
+  sock.on('bot-saved', (r) => {
+    const d = r.newElo - r.oldElo;
+    $('delta').textContent = `Эло: было ${r.oldElo} → стало ${r.newElo} (Δ${d >= 0 ? '+' : ''}${d})`;
+  });
   sock.on('save-error', () => {
     match.ended = true;
     clearRound();
@@ -76,11 +121,10 @@ function connect() {
     const win = r.s === 1, lose = r.s === 0;
     $('outcome').textContent = win ? '🏆 Победа!' : lose ? '💔 Поражение' : '🤝 Ничья';
     $('outcome').className = win ? 'win' : lose ? 'lose' : '';
-    $('final').textContent = `Счёт ${r.you} : ${r.opp}`;
+    $('final').textContent = `Счёт ${r.you} : ${r.opp}, соперник ${foe?.nickname}`;
     const delta = r.newElo - r.oldElo;
     $('delta').textContent = `Эло: было ${r.oldElo} → стало ${r.newElo} (Δ${delta >= 0 ? '+' : ''}${delta})`;
-    onlineElo = r.newElo;
-    refresh();
+    badge($('final'), foe?.prefix);
     loadTop();
     show('result');
     if (win || lose) { effect(win, win ? '🎉' : '😵'); play(win ? 'sound-win' : 'sound-lose', 0.7); }
@@ -98,7 +142,12 @@ point = (ok, text) => {
   $('info').textContent = ok ? 'Успех!' : 'Промах.';
 };
 finish = () => {
-  if (!match.online) return baseFinish();
+  if (!match.online) {
+    const botElo = match.opp.elo, win = match.you > match.bot;
+    baseFinish();
+    if (!easy && me.nickname) connect().emit('bot-result', { win, botElo });
+    return;
+  }
   $('info').textContent = 'Ждём, пока соперник закончит…';
 };
 
@@ -115,3 +164,14 @@ $('leadersBtn').onclick = () => {
   show('leaders');
   loadTop();
 };
+
+// ---------- Админ-панель (права проверяет сервер) ----------
+$('adminBtn').onclick = () => { $('aEasy').checked = easy; $('aMsg').textContent = ''; show('admin'); };
+$('aEasy').onchange = () => { easy = $('aEasy').checked; };
+const adminSend = (event, data) => sock.emit(event, data, (r) => { $('aMsg').textContent = r.message; });
+$('aElo').onclick = () => adminSend('admin:elo-edit', {
+  nickname: $('aNick').value, delta: Number($('aDelta').value), reason: $('aReason').value,
+});
+$('aSetPrefix').onclick = () => adminSend('admin:prefix-set', { nickname: $('aNick').value, prefix: $('aPrefix').value || null });
+
+if (me.nickname) connect();

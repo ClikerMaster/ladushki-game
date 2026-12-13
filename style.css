@@ -53,3 +53,10 @@ body.shake main { animation: shake .4s; }
 @keyframes flashG { 30% { background: #16a34a66; } }
 @keyframes flashR { 30% { background: #dc262666; } }
 @media (prefers-reduced-motion: reduce) { .hands span, body.shake main { animation: none; } }
+.pref { display: inline-block; margin-left: 6px; padding: 0 5px; border-radius: 4px; font-size: 10px; line-height: 14px; color: #fff; vertical-align: baseline; }
+.p-developer { background: #3b82f6; }
+.p-tester { background: #dc2626; }
+.p-media { background: #8b5cf6; }
+.p-rep { background: linear-gradient(90deg, #fbbf24, #f97316); }
+#myId { font-size: 11px; color: var(--muted); user-select: text; -webkit-user-select: text; }
+select { font: inherit; color: var(--text); background: var(--panel); border-radius: 14px; padding: 10px; }

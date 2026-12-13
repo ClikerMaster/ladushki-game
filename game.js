@@ -9,7 +9,6 @@ const ADMIN = 'k1llya', SALT = 'ladushki-v1', HASH = '7e22c992e334a14345590254d0
 const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* приватный режим */ } };
 let me = { nickname: '', elo: 1200, wins: 0, losses: 0, matches: 0, ...read('ladushkiBot', {}) };
-let rivals = read('ladushkiRivals', []);
 let admin = false, easy = false, match = null, game = null, timers = [], raf = 0;
 
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -214,62 +213,8 @@ $('mCancel').onclick = () => {
   $('modal').hidden = true;
 };
 
-// ---------- Лидеры и коды друзей ----------
-function leaders() {
-  const list = [...BOTS, ...rivals.map((r) => ({ ...r, nickname: `👤 ${r.nickname}` })), { ...me, mine: true }]
-    .sort((a, b) => b.elo - a.elo);
-  $('rows').replaceChildren(...list.map((p, i) => {
-    const tr = document.createElement('tr');
-    if (p.mine) tr.className = 'me';
-    [i + 1, p.nickname, p.elo].forEach((v) => { tr.insertCell().textContent = v; });
-    return tr;
-  }));
-  show('leaders');
-}
-$('myCode').onclick = () => {
-  $('code').value = btoa(encodeURIComponent(JSON.stringify([me.nickname, me.elo])));
-  $('code').select();
-  $('codeMsg').textContent = 'Скопируйте код и отправьте другу.';
-};
-$('addCode').onclick = () => {
-  try {
-    const [nickname, elo] = JSON.parse(decodeURIComponent(atob($('code').value.trim())));
-    if (!NICK_RE.test(nickname) || !Number.isInteger(elo) || nickname === me.nickname) throw new Error();
-    rivals = [...rivals.filter((r) => r.nickname !== nickname), { nickname, elo }];
-    write('ladushkiRivals', rivals);
-    $('code').value = '';
-    $('codeMsg').textContent = `${nickname} добавлен.`;
-    leaders();
-  } catch { $('codeMsg').textContent = 'Это не код друга.'; }
-};
-
-// ---------- Админ-панель ----------
-$('adminBtn').onclick = () => {
-  if (!admin) return;
-  $('aElo').value = me.elo;
-  $('aWins').value = me.wins;
-  $('aLosses').value = me.losses;
-  $('aEasy').checked = easy;
-  $('aMsg').textContent = '';
-  show('admin');
-};
-$('aSave').onclick = () => {
-  const num = (id) => Math.max(0, Math.round(Number($(id).value) || 0));
-  Object.assign(me, { elo: num('aElo'), wins: num('aWins'), losses: num('aLosses') });
-  easy = $('aEasy').checked;
-  refresh();
-  $('aMsg').textContent = 'Сохранено.';
-};
-$('aClear').onclick = () => { rivals = []; write('ladushkiRivals', rivals); $('aMsg').textContent = 'Друзья удалены.'; };
-$('aReset').onclick = () => {
-  Object.assign(me, { elo: 1200, wins: 0, losses: 0, matches: 0 });
-  refresh();
-  $('adminBtn').onclick();
-};
-
 $('nick').onclick = () => { if (!$('lobby').hidden) modal(false); };
 $('play').onclick = startMatch;
-$('leadersBtn').onclick = leaders;
 $('back').onclick = () => show('lobby');
 document.querySelectorAll('.home').forEach((b) => { b.onclick = () => show('lobby'); });
 

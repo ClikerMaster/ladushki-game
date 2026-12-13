@@ -16,6 +16,7 @@
     <button id="play" class="big">Играть</button>
     <button id="onlineBtn">🌐 Онлайн-бой</button>
     <p id="net"></p>
+    <p id="myId"></p>
     <button id="leadersBtn">🏆 Лидеры</button>
     <button id="adminBtn" hidden>🛠 Админ-панель</button>
   </section>
@@ -36,18 +37,20 @@
   <section id="leaders" hidden>
     <h2>Лидеры</h2>
     <div class="table"><table><tbody id="rows"></tbody></table></div>
-    <input id="code" placeholder="Код друга">
-    <div class="row"><button id="addCode">Добавить</button><button id="myCode">Мой код</button><button class="home">Назад</button></div>
+    <button class="home">Назад</button>
     <p id="codeMsg"></p>
   </section>
   <section id="admin" hidden>
     <h2>Админ-панель</h2>
-    <label>Эло <input id="aElo" type="number"></label>
-    <label>Победы <input id="aWins" type="number"></label>
-    <label>Поражения <input id="aLosses" type="number"></label>
-    <label><input id="aEasy" type="checkbox"> Лёгкий режим</label>
-    <div class="row"><button id="aSave">Сохранить</button><button id="aClear">Удалить друзей</button><button id="aReset">Сбросить рейтинг</button><button class="home">Назад</button></div>
+    <input id="aNick" placeholder="Ник игрока" maxlength="16">
+    <input id="aDelta" type="number" placeholder="Дельта Эло, например -40">
+    <input id="aReason" placeholder="Причина (от 3 символов)" maxlength="200">
+    <button id="aElo">Изменить Эло</button>
+    <select id="aPrefix"><option value="">Снять префикс</option><option value="developer">РАЗРАБОТЧИК</option><option value="tester">Тестировщик</option><option value="media">Медия</option><option value="rep">+rep</option></select>
+    <button id="aSetPrefix">Выдать префикс</button>
+    <label><input id="aEasy" type="checkbox"> Лёгкий режим (не идёт в рейтинг)</label>
     <p id="aMsg"></p>
+    <button class="home">Назад</button>
   </section>
 </main>
 <div id="fx"></div>
