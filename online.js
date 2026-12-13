@@ -86,7 +86,6 @@ function connect() {
     foe = opp;
     setSearching(false);
     net('');
-    easy = false; // лёгкий режим админа в онлайне не действует
     match = { online: true, skill: 0.4, you: 0, bot: 0, round: 0, oppScore: 0 };
     clearRound();
     $('modal').hidden = true;
@@ -105,10 +104,6 @@ function connect() {
     refresh();
   });
   sock.on('notifications:list', showNote);
-  sock.on('bot-saved', (r) => {
-    const d = r.newElo - r.oldElo;
-    $('delta').textContent = `Эло: было ${r.oldElo} → стало ${r.newElo} (Δ${d >= 0 ? '+' : ''}${d})`;
-  });
   sock.on('save-error', () => {
     match.ended = true;
     clearRound();
@@ -134,25 +129,12 @@ function connect() {
   return sock;
 }
 
-// Подключаемся к функциям game.js
-const basePoint = point, baseFinish = finish;
-point = (ok, text) => {
-  basePoint(ok, text);
-  if (!match.online) return;
-  sock.emit('progress', ok);
-  onlineScore();
-  $('info').textContent = ok ? 'Успех!' : 'Промах.';
+// Бой с ботом тоже идёт через сервер
+$('play').onclick = () => {
+  if (!me.nickname) return modal(false);
+  connect().emit('bot', easy);
+  if (!sock.connected) net('Сервер просыпается, подождите ~1 минуту…');
 };
-finish = () => {
-  if (!match.online) {
-    const botElo = match.opp.elo, win = match.you > match.bot;
-    baseFinish();
-    if (!easy && me.nickname) connect().emit('bot-result', { win, botElo });
-    return;
-  }
-  $('info').textContent = 'Ждём, пока соперник закончит…';
-};
-
 $('onlineBtn').onclick = () => {
   if (searching) { setSearching(false); sock.emit('cancel'); net(''); return; }
   if (!me.nickname) return modal(false);
