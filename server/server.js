@@ -7,6 +7,7 @@ const db = require('./firebase');
 const { newElo } = require('./elo');
 const { validId, validNick } = require('./auth');
 const createDuel = require('./rhythm');
+const botMatch = require('./bot');
 
 const app = express();
 app.get('/', (req, res) => res.type('text/plain; charset=utf-8').send('ЛАДУШКИ ОНЛАЙН — Socket.IO server is running'));
@@ -18,7 +19,6 @@ const busy = new Set();   // playerId в матче
 // Админы: playerId через запятую в переменной ADMIN_IDS
 const ADMINS = new Set((process.env.ADMIN_IDS || '').split(',').map((v) => v.trim()).filter(Boolean));
 const PREFIXES = ['developer', 'tester', 'media', 'rep'];
-const botLimit = new Map();
 
 async function sendProfile(socket) {
   const p = await db.get(socket.data.id);
@@ -106,22 +106,13 @@ io.on('connection', (socket) => {
   // Онлайн-Эло сразу после подключения
   safe(sendProfile)(socket);
 
-  // Матч с ботом тоже идёт в общий рейтинг
-  socket.on('bot-result', safe(async (data) => {
-    if (Date.now() - (botLimit.get(id) || 0) < 10000 || busy.has(id)) return;
-    botLimit.set(id, Date.now());
-    const p = await db.get(id);
-    const win = data?.win === true;
-    const botElo = Math.min(1800, Math.max(900, Number(data?.botElo) || 1200));
-    const value = win ? Math.max(p.elo + 1, newElo(p, botElo, 1)) : Math.max(0, Math.min(p.elo - 1, newElo(p, botElo, 0)));
-    await db.update({
-      [`players/${id}/elo`]: value,
-      [`players/${id}/matches`]: p.matches + 1,
-      [`players/${id}/wins`]: p.wins + (win ? 1 : 0),
-      [`players/${id}/losses`]: p.losses + (win ? 0 : 1),
-    });
-    socket.emit('bot-saved', { oldElo: p.elo, newElo: value });
-    await sendProfile(socket);
+  // Бой с ботом
+  socket.on('bot', safe(async (easy) => {
+    if (busy.has(id)) return;
+    if (waiting === socket) waiting = null;
+    busy.add(id);
+    const release = () => { busy.delete(id); socket.data.room = null; };
+    try { await botMatch(socket, easy === true && ADMINS.has(id), sendProfile, release); } catch (e) { release(); throw e; }
   }));
 
   // Общая проверка прав и ответ админу
@@ -183,7 +174,8 @@ io.on('connection', (socket) => {
   socket.on('disconnect', safe(async () => {
     if (waiting === socket) waiting = null;
     const room = socket.data.room;
-    if (room) await finish(room, room.p.indexOf(socket));
+    if (room?.end) await room.end(true);
+    else if (room) await finish(room, room.p.indexOf(socket));
   }));
 });
 
