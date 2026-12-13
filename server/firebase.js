@@ -61,6 +61,12 @@ function redisStore() {
       chain = job.catch(() => {});
       return job;
     },
+    async all() {
+      const flat = await redis('HGETALL', 'players');
+      const list = [];
+      for (let i = 0; i < flat.length; i += 2) list.push({ id: flat[i], ...JSON.parse(flat[i + 1]) });
+      return list;
+    },
     async top() {
       const flat = await redis('HGETALL', 'players'); // [id, json, id, json, ...]
       const list = [];
@@ -82,6 +88,7 @@ function memoryStore() {
         players.set(id, field ? { ...players.get(id), [field]: value } : value);
       }
     },
+    async all() { return [...players].map(([id, p]) => ({ id, ...p })); },
     async top() {
       return [...players].map(([id, p]) => ({ id, ...p })).sort((a, b) => b.elo - a.elo).slice(0, 100);
     },

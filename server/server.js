@@ -14,6 +14,30 @@ const io = new Server(server, { cors: { origin: (process.env.CLIENT_ORIGIN || '*
 
 let waiting = null;       // сокет игрока в очереди
 const busy = new Set();   // playerId в матче
+// Админы: playerId через запятую в переменной ADMIN_IDS
+const ADMINS = new Set((process.env.ADMIN_IDS || '').split(',').map((v) => v.trim()).filter(Boolean));
+const PREFIXES = ['developer', 'tester', 'media', 'rep'];
+const botLimit = new Map();
+
+async function sendProfile(socket) {
+  const p = await db.get(socket.data.id);
+  socket.emit('profile', {
+    elo: p.elo, wins: p.wins, losses: p.losses, matches: p.matches,
+    prefix: p.prefix || null, isAdmin: ADMINS.has(socket.data.id),
+  });
+  if (p.notes?.length) socket.emit('notifications:list', p.notes);
+}
+// Обновить профиль у игрока, если он сейчас в сети
+async function pushTo(id) {
+  for (const s of io.sockets.sockets.values()) if (s.data.id === id) await sendProfile(s);
+}
+async function findByNick(nickname) {
+  const name = String(nickname || '').trim().toLowerCase();
+  const found = (await db.all()).filter((p) => p.nickname?.toLowerCase() === name);
+  if (!found.length) throw new Error('Игрок с таким ником не найден');
+  if (found.length > 1) throw new Error('Несколько игроков с таким ником');
+  return found[0];
+}
 const safe = (fn) => async (...args) => {
   try { await fn(...args); } catch (e) { console.error(e.message); }
 };
@@ -22,7 +46,8 @@ io.use(async (socket, next) => {
   const { playerId, nickname } = socket.handshake.auth || {};
   if (!validId(playerId) || !validNick(nickname)) return next(new Error('bad_auth'));
   try {
-    await db.getOrCreate(playerId, nickname);
+    const p = await db.getOrCreate(playerId, nickname);
+    if (p.nickname !== nickname) await db.update({ [`players/${playerId}/nickname`]: nickname });
     socket.data.id = playerId;
     next();
   } catch (e) { console.error(e.message); next(new Error('db_error')); }
@@ -33,7 +58,7 @@ async function start(a, b) {
   room.p.forEach((s) => { s.data.room = room; busy.add(s.data.id); });
   const info = await Promise.all(room.p.map((s) => db.get(s.data.id)));
   if (room.over) return;
-  room.p.forEach((s, i) => s.emit('found', { nickname: info[1 - i].nickname, elo: info[1 - i].elo }));
+  room.p.forEach((s, i) => s.emit('found', { nickname: info[1 - i].nickname, elo: info[1 - i].elo, prefix: info[1 - i].prefix }));
   room.timer = setTimeout(safe(() => finish(room)), 90000);
 }
 
@@ -65,6 +90,7 @@ async function finish(room, loser) {
     room.p.forEach((p, i) => p.emit('result', {
       s: s[i], you: room.score[i], opp: room.score[1 - i], oldElo: old[i].elo, newElo: elo[i],
     }));
+    await Promise.all(room.p.map(sendProfile));
   } catch (e) {
     console.error(`elo update failed: ${e.message}`);
     room.p.forEach((p) => p.emit('save-error'));
@@ -76,7 +102,58 @@ async function finish(room, loser) {
 io.on('connection', (socket) => {
   const id = socket.data.id;
   // Онлайн-Эло сразу после подключения
-  safe(async () => socket.emit('profile', { elo: (await db.get(id)).elo }))();
+  safe(sendProfile)(socket);
+
+  // Матч с ботом тоже идёт в общий рейтинг
+  socket.on('bot-result', safe(async (data) => {
+    if (Date.now() - (botLimit.get(id) || 0) < 10000 || busy.has(id)) return;
+    botLimit.set(id, Date.now());
+    const p = await db.get(id);
+    const win = data?.win === true;
+    const botElo = Math.min(1800, Math.max(900, Number(data?.botElo) || 1200));
+    const value = win ? Math.max(p.elo + 1, newElo(p, botElo, 1)) : Math.max(0, Math.min(p.elo - 1, newElo(p, botElo, 0)));
+    await db.update({
+      [`players/${id}/elo`]: value,
+      [`players/${id}/matches`]: p.matches + 1,
+      [`players/${id}/wins`]: p.wins + (win ? 1 : 0),
+      [`players/${id}/losses`]: p.losses + (win ? 0 : 1),
+    });
+    socket.emit('bot-saved', { oldElo: p.elo, newElo: value });
+    await sendProfile(socket);
+  }));
+
+  // Общая проверка прав и ответ админу
+  const adminOn = (event, fn) => socket.on(event, async (data, ack) => {
+    if (typeof ack !== 'function') return;
+    if (!ADMINS.has(id)) return ack({ ok: false, message: 'Нет прав' });
+    try { ack({ ok: true, message: await fn(data || {}) }); } catch (e) { ack({ ok: false, message: e.message }); }
+  });
+  adminOn('admin:elo-edit', async ({ nickname, delta, reason }) => {
+    const text = String(reason || '').trim();
+    if (!Number.isInteger(delta) || delta === 0) throw new Error('Дельта: целое число, не ноль');
+    if (text.length < 3 || text.length > 200) throw new Error('Причина: 3–200 символов');
+    const target = await findByNick(nickname);
+    const value = Math.max(0, target.elo + delta);
+    const me = await db.get(id);
+    const note = {
+      id: `${Date.now()}`, type: 'elo_change', delta: value - target.elo, newElo: value,
+      fromNickname: me.nickname, reason: text, createdAt: Date.now(),
+    };
+    await db.update({ [`players/${target.id}/elo`]: value, [`players/${target.id}/notes`]: [...(target.notes || []), note].slice(-10) });
+    await pushTo(target.id);
+    return `${target.nickname}: ${target.elo} → ${value}`;
+  });
+  adminOn('admin:prefix-set', async ({ nickname, prefix }) => {
+    if (prefix !== null && !PREFIXES.includes(prefix)) throw new Error('Неизвестный префикс');
+    const target = await findByNick(nickname);
+    await db.update({ [`players/${target.id}/prefix`]: prefix });
+    await pushTo(target.id);
+    return `Префикс игрока ${target.nickname} обновлён`;
+  });
+  socket.on('notification:read', safe(async (noteId) => {
+    const p = await db.get(id);
+    await db.update({ [`players/${id}/notes`]: (p.notes || []).filter((n) => n.id !== noteId) });
+  }));
 
   socket.on('find', safe(async (nickname) => {
     if (busy.has(id)) return;
@@ -106,7 +183,7 @@ io.on('connection', (socket) => {
   socket.on('top', safe(async (ack) => {
     if (typeof ack !== 'function') return;
     const list = await db.top();
-    ack(list.map((p) => ({ nickname: p.nickname, elo: p.elo, me: p.id === id })));
+    ack(list.map((p) => ({ nickname: p.nickname, elo: p.elo, wins: p.wins, losses: p.losses, prefix: p.prefix, me: p.id === id })));
   }));
 
   socket.on('disconnect', safe(async () => {
