@@ -30,6 +30,19 @@
       <button id="defend" hidden>✋</button>
     </div>
   </section>
+  <section id="duel" hidden>
+    <div id="dScore"></div>
+    <div class="palms"><span id="hand0">🫲</span><span id="hand1">🫱</span></div>
+    <div id="dDots"></div>
+    <p id="dInfo"></p>
+    <div id="dArena">
+      <div id="dTrack" hidden><div id="dZone"></div><div id="dMark"></div></div>
+      <div id="dRing" hidden></div>
+      <button id="dBtn" class="big" hidden></button>
+      <button id="dSpot" hidden>✋</button>
+      <div id="dKeys" class="row" hidden><button data-k="1">1</button><button data-k="2">2</button><button data-k="В">Вместе</button></div>
+    </div>
+  </section>
   <section id="result" hidden>
     <h2 id="outcome"></h2><p id="final"></p><p id="delta"></p>
     <button id="back" class="big">В лобби</button>
@@ -63,12 +76,14 @@
     <button id="mCancel">Отмена</button>
   </div>
 </div>
+<audio id="sound-clap" src="./hlopok.ogg" preload="auto"></audio>
 <audio id="sound-win" src="./pobeda.ogg" preload="auto"></audio>
 <audio id="sound-lose" src="./proigral.ogg" preload="auto"></audio>
 <audio id="sound-click" src="./click.ogg" preload="auto"></audio>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.8.1/socket.io.min.js"></script>
 <script src="./config.js"></script>
 <script src="./game.js"></script>
+<script src="./rhythm.js"></script>
 <script src="./online.js"></script>
 </body>
 </html>

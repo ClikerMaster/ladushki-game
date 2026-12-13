@@ -94,7 +94,7 @@ function connect() {
     show('game');
     $('info').textContent = `Соперник: ${opp.nickname} (${opp.elo}). Приготовьтесь!`;
     badge($('info'), opp.prefix);
-    later(2000, nextRound);
+    show('game');
   });
   sock.on('opp', (value) => { if (match?.online) { match.oppScore = value; onlineScore(); } });
   sock.on('profile', (p) => {
@@ -118,6 +118,7 @@ function connect() {
   sock.on('result', (r) => {
     match.ended = true;
     clearRound();
+    dReset();
     const win = r.s === 1, lose = r.s === 0;
     $('outcome').textContent = win ? '🏆 Победа!' : lose ? '💔 Поражение' : '🤝 Ничья';
     $('outcome').className = win ? 'win' : lose ? 'lose' : '';
@@ -129,6 +130,7 @@ function connect() {
     show('result');
     if (win || lose) { effect(win, win ? '🎉' : '😵'); play(win ? 'sound-win' : 'sound-lose', 0.7); }
   });
+  bindDuel(sock);
   return sock;
 }
 
