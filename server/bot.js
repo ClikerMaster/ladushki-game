@@ -47,6 +47,7 @@ module.exports = async function botMatch(socket, easy, onSaved, release) {
       setTimeout(() => room.duel.botInput(1, g.seq, Math.random() < Math.max(0.2, chance - g.level * 0.03)), 1500 + Math.random() * 1500);
     },
   };
+  room.p = [socket, bot]; // без этого сервер не принимал ответы игрока
   socket.data.room = room;
   socket.emit('found', { nickname: `🤖 ${name}`, elo });
   setTimeout(() => {

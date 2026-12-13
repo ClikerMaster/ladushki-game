@@ -5,12 +5,13 @@ const express = require('express');
 const { Server } = require('socket.io');
 const db = require('./firebase');
 const { matchElo } = require('./elo');
-const { validId, validNick } = require('./auth');
+const { mount, readToken } = require('./accounts');
 const createDuel = require('./rhythm');
 const botMatch = require('./bot');
 
 const app = express();
 app.get('/', (req, res) => res.type('text/plain; charset=utf-8').send('ЛАДУШКИ ОНЛАЙН — Socket.IO server is running'));
+mount(app, (process.env.CLIENT_ORIGIN || '*').split(','));
 const server = http.createServer(app);
 const io = new Server(server, { cors: { origin: (process.env.CLIENT_ORIGIN || '*').split(',') } });
 
@@ -36,6 +37,8 @@ async function findByNick(nickname) {
   const name = String(nickname || '').trim().toLowerCase();
   const found = (await db.all()).filter((p) => p.nickname?.toLowerCase() === name);
   if (!found.length) throw new Error('Игрок с таким ником не найден');
+  const accounts = found.filter((p) => p.pass);
+  if (accounts.length === 1) return accounts[0];
   if (found.length > 1) throw new Error('Несколько игроков с таким ником');
   return found[0];
 }
@@ -43,13 +46,13 @@ const safe = (fn) => async (...args) => {
   try { await fn(...args); } catch (e) { console.error(e.message); }
 };
 
+// Подключиться можно только с токеном после входа
 io.use(async (socket, next) => {
-  const { playerId, nickname } = socket.handshake.auth || {};
-  if (!validId(playerId) || !validNick(nickname)) return next(new Error('bad_auth'));
+  const id = readToken(socket.handshake.auth?.token);
+  if (!id) return next(new Error('bad_auth'));
   try {
-    const p = await db.getOrCreate(playerId, nickname);
-    if (p.nickname !== nickname) await db.update({ [`players/${playerId}/nickname`]: nickname });
-    socket.data.id = playerId;
+    if (!(await db.get(id))) return next(new Error('bad_auth'));
+    socket.data.id = id;
     next();
   } catch (e) { console.error(e.message); next(new Error('db_error')); }
 });
@@ -145,9 +148,8 @@ io.on('connection', (socket) => {
     await db.update({ [`players/${id}/notes`]: (p.notes || []).filter((n) => n.id !== noteId) });
   }));
 
-  socket.on('find', safe(async (nickname) => {
+  socket.on('find', safe(async () => {
     if (busy.has(id)) return;
-    if (validNick(nickname)) await db.update({ [`players/${id}/nickname`]: nickname });
     if (busy.has(id) || !socket.connected) return;
     if (waiting && waiting.connected && waiting.data.id !== id) {
       const other = waiting;
