@@ -4,7 +4,7 @@ const http = require('http');
 const express = require('express');
 const { Server } = require('socket.io');
 const db = require('./firebase');
-const { newElo } = require('./elo');
+const { matchElo } = require('./elo');
 const { validId, validNick } = require('./auth');
 const createDuel = require('./rhythm');
 const botMatch = require('./bot');
@@ -76,10 +76,7 @@ async function finish(room, loser) {
     const old = await Promise.all(room.p.map((p) => db.get(p.data.id)));
     const changes = {};
     const elo = old.map((p, i) => {
-      let value = newElo(p, old[1 - i].elo, s[i]);
-      // Эло понижается только при поражении
-      if (s[i] === 1) value = Math.max(value, p.elo + 1);
-      if (s[i] === 0.5) value = Math.max(value, p.elo);
+      const value = matchElo(p, old[1 - i].elo, s[i], room.score.rounds || 0);
       const key = `players/${room.p[i].data.id}`;
       changes[`${key}/elo`] = value;
       changes[`${key}/matches`] = p.matches + 1;
@@ -90,7 +87,7 @@ async function finish(room, loser) {
     await db.update(changes); // оба игрока одной записью
     // Результат с новым Эло уходит только после успешного сохранения
     room.p.forEach((p, i) => p.emit('result', {
-      s: s[i], you: room.score[i], opp: room.score[1 - i], oldElo: old[i].elo, newElo: elo[i],
+      s: s[i], rounds: room.score.rounds || 0, oldElo: old[i].elo, newElo: elo[i],
     }));
     await Promise.all(room.p.map(sendProfile));
   } catch (e) {

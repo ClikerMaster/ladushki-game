@@ -1,6 +1,6 @@
 // Бой с ботом: бот — виртуальный второй игрок на сервере
 const createDuel = require('./rhythm');
-const { newElo } = require('./elo');
+const { matchElo } = require('./elo');
 const db = require('./firebase');
 
 const BOTS = [['Черепаха', 900], ['Ёжик', 1000], ['Барсук', 1100], ['Пингвин', 1200], ['Енот', 1300], ['Лиса', 1400], ['Рысь', 1500], ['Сокол', 1650], ['Молния', 1800]];
@@ -21,9 +21,8 @@ module.exports = async function botMatch(socket, easy, onSaved, release) {
     try {
       const p = await db.get(id);
       const s = forfeit || score[0] < score[1] ? 0 : score[0] > score[1] ? 1 : 0.5;
-      let value = p.elo;
-      if (!easy && s === 1) value = Math.max(p.elo + 1, newElo(p, elo, 1));
-      if (!easy && s === 0) value = Math.max(0, Math.min(p.elo - 1, newElo(p, elo, 0)));
+      const rounds = score.rounds || 0;
+      const value = easy ? p.elo : matchElo(p, elo, s, forfeit ? 0 : rounds);
       if (!easy) {
         await db.update({
           [`players/${id}/elo`]: value,
@@ -32,7 +31,7 @@ module.exports = async function botMatch(socket, easy, onSaved, release) {
           [`players/${id}/losses`]: p.losses + (s === 0 ? 1 : 0),
         });
       }
-      socket.emit('result', { s, you: score[0], opp: score[1], oldElo: p.elo, newElo: value });
+      socket.emit('result', { s, rounds, oldElo: p.elo, newElo: value });
       await onSaved(socket);
     } catch (e) {
       console.error(`elo update failed: ${e.message}`);
@@ -45,7 +44,7 @@ module.exports = async function botMatch(socket, easy, onSaved, release) {
   const bot = {
     emit(event, g) {
       if (event !== 'game:minigame-start' || (g.actor !== 1 && g.actor !== 'both')) return;
-      setTimeout(() => room.duel.botInput(1, g.seq, Math.random() < chance), 1500 + Math.random() * 1500);
+      setTimeout(() => room.duel.botInput(1, g.seq, Math.random() < Math.max(0.2, chance - g.level * 0.03)), 1500 + Math.random() * 1500);
     },
   };
   socket.data.room = room;
