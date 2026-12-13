@@ -60,10 +60,14 @@ async function finish(room, loser) {
       changes[`${key}/losses`] = p.losses + (s[i] === 0 ? 1 : 0);
       return value;
     });
-    await db.update(changes);
+    await db.update(changes); // оба игрока одной записью
+    // Результат с новым Эло уходит только после успешного сохранения
     room.p.forEach((p, i) => p.emit('result', {
       s: s[i], you: room.score[i], opp: room.score[1 - i], oldElo: old[i].elo, newElo: elo[i],
     }));
+  } catch (e) {
+    console.error(`elo update failed: ${e.message}`);
+    room.p.forEach((p) => p.emit('save-error'));
   } finally {
     room.p.forEach((p) => { busy.delete(p.data.id); p.data.room = null; });
   }
@@ -71,6 +75,8 @@ async function finish(room, loser) {
 
 io.on('connection', (socket) => {
   const id = socket.data.id;
+  // Онлайн-Эло сразу после подключения
+  safe(async () => socket.emit('profile', { elo: (await db.get(id)).elo }))();
 
   socket.on('find', safe(async (nickname) => {
     if (busy.has(id)) return;
