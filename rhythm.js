@@ -1,19 +1,20 @@
 // Экран мини-игр. Очередь и результат определяет сервер.
-let cur = null, shownAt = 0, typed = '', holdAt = 0, dTimers = [], dRaf = 0;
+let cur = null, shownAt = 0, typed = '', pops = [], dTimers = [], dRaf = 0;
 const d = (id) => $(id);
-const NAMES = { zone: 'Зелёная зона', ring: 'Круг', power: 'Заряд силы', pattern: 'Паттерн', catch: 'Поймай ладонь' };
+const NAMES = { zone: 'Зелёная зона', ring: 'Круг', buttons: 'Все кнопки', catch: 'Поймай ладонь' };
 
 function dReset() {
   dTimers.forEach(clearTimeout);
   dTimers = [];
   cancelAnimationFrame(dRaf);
-  holdAt = 0;
-  ['dBtn', 'dSpot', 'dRing', 'dTrack', 'dKeys'].forEach((id) => { d(id).hidden = true; });
+  pops.forEach((b) => b.remove());
+  pops = [];
+  ['dBtn', 'dSpot', 'dRing', 'dTrack'].forEach((id) => { d(id).hidden = true; });
 }
 function dShow(data, text) {
   dReset();
   show('duel');
-  d('dScore').textContent = `${data.score[0]} : ${data.score[1]}`;
+  if (data.level !== undefined) d('dScore').textContent = `Раунд ${data.level + 1}`;
   d('dInfo').textContent = text;
   d(data.you === 0 ? 'hand0' : 'hand1').classList.add('mine');
   d(data.you === 0 ? 'hand1' : 'hand0').classList.remove('mine');
@@ -36,8 +37,6 @@ function track(g, position) {
   };
   move();
 }
-const charge = (now) => (holdAt ? Math.min(1, (now - holdAt) / 1100) : 0);
-
 function start(g) {
   shownAt = performance.now();
   if (g.type === 'zone') {
@@ -49,7 +48,6 @@ function start(g) {
     d('dRing').hidden = false;
     d('dRing').animate([{ transform: 'scale(3)' }, { transform: 'scale(1)' }], { duration: g.target, fill: 'forwards' });
   }
-  if (g.type === 'power') { button('✊ Держи и отпусти'); track(g, charge); }
   if (g.type === 'catch') {
     const spot = d('dSpot');
     d('dInfo').textContent = 'Приготовьтесь ловить…';
@@ -61,13 +59,26 @@ function start(g) {
       dTimers.push(setTimeout(() => { spot.hidden = true; }, g.windowMs));
     }, 700 + g.x * 1800));
   }
-  if (g.type === 'pattern') {
-    typed = '';
-    d('dInfo').textContent = `Запомните: ${g.pattern.split('').join(' - ')}`;
-    dTimers.push(setTimeout(() => {
-      d('dInfo').textContent = 'Повторите!';
-      d('dKeys').hidden = false;
-    }, 2000));
+  // Несколько кнопок выскакивают одна за другой: надо нажать все
+  if (g.type === 'buttons') {
+    d('dInfo').textContent = `Нажмите все кнопки: ${g.cells.length} шт.`;
+    let hit = 0;
+    g.cells.forEach((cell, i) => dTimers.push(setTimeout(() => {
+      const b = document.createElement('button');
+      b.className = 'pop';
+      b.textContent = '👏';
+      b.style.left = `${8 + (cell % 3) * 33}%`;
+      b.style.top = `${2 + Math.floor(cell / 3) * 24}%`;
+      b.addEventListener('pointerdown', () => {
+        b.remove();
+        play('sound-clap', 0.6);
+        hit += 1;
+        if (hit === g.cells.length) answer(hit);
+      });
+      d('dArena').append(b);
+      pops.push(b);
+    }, i * 120)));
+    dTimers.push(setTimeout(() => answer(hit), g.limit));
   }
 }
 
@@ -92,17 +103,5 @@ function bindDuel(socket) {
   });
 }
 
-d('dBtn').addEventListener('pointerdown', (e) => {
-  if (cur.type !== 'power') return answer();
-  e.target.setPointerCapture(e.pointerId);
-  holdAt = performance.now();
-});
-['pointerup', 'pointercancel'].forEach((name) => d('dBtn').addEventListener(name, () => {
-  if (cur?.type === 'power' && holdAt) answer(charge(performance.now()));
-}));
+d('dBtn').addEventListener('pointerdown', () => answer());
 d('dSpot').addEventListener('pointerdown', () => answer());
-document.querySelectorAll('#dKeys button').forEach((b) => b.addEventListener('pointerdown', () => {
-  typed += b.dataset.k;
-  d('dInfo').textContent = typed.split('').join(' - ');
-  if (typed.length === cur.pattern.length) answer(typed);
-}));

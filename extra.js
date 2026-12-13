@@ -14,7 +14,20 @@ function music() {
 // Дублируем зацикливание на случай, если браузер не повторит сам
 theme.addEventListener('ended', () => { theme.currentTime = 0; music(); });
 document.addEventListener('visibilitychange', music);
-document.addEventListener('pointerdown', () => { if (!touched) { touched = true; music(); } }, { capture: true });
+// Телефоны разрешают звук только по завершённому касанию (не по pointerdown),
+// поэтому пробуем на нескольких событиях, пока музыка не заиграет
+let primed = false;
+['pointerup', 'touchend', 'click', 'keydown'].forEach((name) => document.addEventListener(name, () => {
+  touched = true;
+  if (theme.paused) music();
+  if (primed) return;
+  primed = true;
+  ['sound-win', 'sound-lose', 'sound-clap'].forEach((id) => {
+    const a = $(id);
+    a.muted = true;
+    a.play().then(() => { a.pause(); a.currentTime = 0; a.muted = false; }).catch(() => { a.muted = false; primed = false; });
+  });
+}, { capture: true }));
 
 // Все эффекты проходят через play(): учитываем выключатель
 const basePlay = play;

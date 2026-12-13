@@ -117,7 +117,7 @@ function connect() {
     const win = r.s === 1, lose = r.s === 0;
     $('outcome').textContent = win ? '🏆 Победа!' : lose ? '💔 Поражение' : '🤝 Ничья';
     $('outcome').className = win ? 'win' : lose ? 'lose' : '';
-    $('final').textContent = `Счёт ${r.you} : ${r.opp}, соперник ${foe?.nickname}`;
+    $('final').textContent = `Раундов: ${r.rounds}. Соперник: ${foe?.nickname}`;
     const delta = r.newElo - r.oldElo;
     $('delta').textContent = `Эло: было ${r.oldElo} → стало ${r.newElo} (Δ${delta >= 0 ? '+' : ''}${delta})`;
     badge($('final'), foe?.prefix);

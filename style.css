@@ -77,3 +77,4 @@ select { font: inherit; color: var(--text); background: var(--panel); border-rad
 .toggles button { padding: 4px 10px; box-shadow: none; }
 #help { justify-content: flex-start; text-align: left; }
 .text { max-width: 40ch; display: flex; flex-direction: column; gap: 10px; }
+.pop { position: absolute; width: 68px; height: 68px; border-radius: 50%; padding: 0; background: var(--accent); font-size: 1.8rem; animation: pop .15s; }
