@@ -70,12 +70,13 @@ function connect() {
   }
   $('myId').textContent = `Ваш ID: ${id}`;
   sentNick = me.nickname;
-  sock = io(SERVER_URL, { auth: (cb) => cb({ playerId: id, nickname: me.nickname }) });
+  sock = io(SERVER_URL, { auth: (cb) => cb({ token: session?.token }) });
   sock.on('connect', () => {
     net(searching ? 'Ищем соперника…' : '');
     if (searching) sock.emit('find', me.nickname);
   });
-  sock.on('connect_error', () => {
+  sock.on('connect_error', (err) => {
+    if (err.message === 'bad_auth') return logout();
     net('Сервер просыпается, подождите ~1 минуту…');
     if (!sock.active) setTimeout(() => sock.connect(), 5000);
   });

@@ -173,51 +173,8 @@ function finish() {
   play(win ? 'sound-win' : 'sound-lose', 0.7);
 }
 
-// ---------- Ник и пароль ----------
-async function hash(text) {
-  const enc = new TextEncoder();
-  const key = await crypto.subtle.importKey('raw', enc.encode(text), 'PBKDF2', false, ['deriveBits']);
-  const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: enc.encode(SALT), iterations: 200000, hash: 'SHA-256' }, key, 256);
-  return [...new Uint8Array(bits)].map((b) => b.toString(16).padStart(2, '0')).join('');
-}
-let pending = '';
-function modal(password) {
-  $('mTitle').textContent = password ? 'Пароль админа' : 'Ваш никнейм';
-  $('mInput').type = password ? 'password' : 'text';
-  $('mInput').value = password ? '' : me.nickname;
-  $('mError').textContent = '';
-  $('mCancel').hidden = !password && !me.nickname;
-  $('modal').hidden = false;
-  if (!password) pending = '';
-}
-$('mOk').onclick = async () => {
-  const value = $('mInput').value;
-  if (pending) {
-    if (await hash(value) !== HASH) { $('mError').textContent = 'Неверный пароль'; return; }
-    admin = true;
-    me.nickname = pending;
-  } else {
-    if (!NICK_RE.test(value)) { $('mError').textContent = '2–16 букв, цифр или _'; return; }
-    if (isAdminName(value)) { pending = value; modal(true); return; }
-    admin = false;
-    me.nickname = value;
-  }
-  pending = '';
-  $('modal').hidden = true;
-  refresh();
-};
-$('mCancel').onclick = () => {
-  pending = '';
-  if (isAdminName(me.nickname) && !admin) me.nickname = '';
-  if (!me.nickname) return modal(false);
-  $('modal').hidden = true;
-};
-
-$('nick').onclick = () => { if (!$('lobby').hidden) modal(false); };
 $('play').onclick = startMatch;
 $('back').onclick = () => show('lobby');
 document.querySelectorAll('.home').forEach((b) => { b.onclick = () => show('lobby'); });
 
 refresh();
-if (!me.nickname) modal(false);
-else if (isAdminName(me.nickname)) { pending = me.nickname; modal(true); }
