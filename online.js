@@ -7,6 +7,28 @@ function setSearching(on) {
   $('play').disabled = on;
   $('onlineBtn').textContent = on ? 'Отменить поиск' : '🌐 Онлайн-бой';
 }
+// Шапка: Эло против ботов и отдельно онлайн-Эло из базы
+let onlineElo = null;
+const baseRefresh = refresh;
+refresh = () => {
+  baseRefresh();
+  if (onlineElo !== null) $('elo').textContent = `🤖 ${me.elo} · 🌐 ${onlineElo}`;
+};
+
+// Таблица всегда запрашивается у сервера заново
+function loadTop() {
+  $('rows').replaceChildren();
+  $('codeMsg').textContent = 'Загружаем общую таблицу…';
+  connect().emit('top', (list) => {
+    $('rows').replaceChildren(...list.map((p, i) => {
+      const tr = document.createElement('tr');
+      if (p.me) tr.className = 'me';
+      [i + 1, p.nickname, p.elo].forEach((v) => { tr.insertCell().textContent = v; });
+      return tr;
+    }));
+    $('codeMsg').textContent = 'Общий онлайн-рейтинг';
+  });
+}
 const onlineScore = () => { $('score').textContent = `${match.you} : ${match.oppScore}`; };
 
 function connect() {
@@ -41,6 +63,13 @@ function connect() {
     later(2000, nextRound);
   });
   sock.on('opp', (value) => { if (match?.online) { match.oppScore = value; onlineScore(); } });
+  sock.on('profile', (p) => { onlineElo = p.elo; refresh(); });
+  sock.on('save-error', () => {
+    match.ended = true;
+    clearRound();
+    show('lobby');
+    net('Не удалось сохранить результат. Эло не изменилось.');
+  });
   sock.on('result', (r) => {
     match.ended = true;
     clearRound();
@@ -48,7 +77,11 @@ function connect() {
     $('outcome').textContent = win ? '🏆 Победа!' : lose ? '💔 Поражение' : '🤝 Ничья';
     $('outcome').className = win ? 'win' : lose ? 'lose' : '';
     $('final').textContent = `Счёт ${r.you} : ${r.opp}`;
-    $('delta').textContent = `Онлайн-Эло ${r.oldElo} → ${r.newElo}`;
+    const delta = r.newElo - r.oldElo;
+    $('delta').textContent = `Эло: было ${r.oldElo} → стало ${r.newElo} (Δ${delta >= 0 ? '+' : ''}${delta})`;
+    onlineElo = r.newElo;
+    refresh();
+    loadTop();
     show('result');
     if (win || lose) { effect(win, win ? '🎉' : '😵'); play(win ? 'sound-win' : 'sound-lose', 0.7); }
   });
@@ -77,18 +110,8 @@ $('onlineBtn').onclick = () => {
   connect();
   if (sock.connected) sock.emit('find', me.nickname);
 };
-// Таблица: общая с сервера; коды друзей остаются запасным вариантом
 $('leadersBtn').onclick = () => {
-  leaders();
-  if (!me.nickname) return;
-  $('codeMsg').textContent = 'Загружаем общую таблицу…';
-  connect().emit('top', (list) => {
-    $('rows').replaceChildren(...list.map((p, i) => {
-      const tr = document.createElement('tr');
-      if (p.me) tr.className = 'me';
-      [i + 1, p.nickname, p.elo].forEach((v) => { tr.insertCell().textContent = v; });
-      return tr;
-    }));
-    $('codeMsg').textContent = 'Общий онлайн-рейтинг';
-  });
+  if (!me.nickname) return modal(false);
+  show('leaders');
+  loadTop();
 };
