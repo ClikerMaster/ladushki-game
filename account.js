@@ -1,6 +1,8 @@
 // Вход и регистрация. После входа в браузере хранится только токен, не пароль.
 const session = read('ladushkiSession', null);
 let sitekey = null, widget = null;
+// Убираем лишний / в конце адреса, иначе запросы уходят не туда
+const API = SERVER_URL.trim().replace(/\/+$/, "");
 me.nickname = session?.nickname || '';
 
 function loadCaptcha() {
@@ -12,7 +14,7 @@ function modal() {
   $('modal').hidden = false;
   if (sitekey !== null) return loadCaptcha();
   $('mError').textContent = 'Соединяемся с сервером (до минуты)…';
-  fetch(`${SERVER_URL}/config`).then((r) => r.json()).then((c) => {
+  fetch(`${API}/config`).then((r) => r.json()).then((c) => {
     sitekey = c.sitekey || '';
     $('mError').textContent = '';
     if (!sitekey) return;
@@ -25,7 +27,7 @@ function modal() {
 async function send(mode) {
   $('mError').textContent = 'Проверяем…';
   try {
-    const res = await fetch(`${SERVER_URL}/${mode}`, {
+    const res = await fetch(`${API}/${mode}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -33,7 +35,7 @@ async function send(mode) {
         captcha: widget === null ? '' : turnstile.getResponse(widget), playerId: read('ladushkiId', null),
       }),
     });
-    const data = await res.json();
+    const data = await res.json().catch(() => { throw new Error(`Неверный ответ сервера (${res.status}). Проверьте адрес в config.js`); });
     if (!res.ok) throw new Error(data.error);
     write('ladushkiSession', data);
     write('ladushkiId', data.id);
